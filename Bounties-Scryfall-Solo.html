@@ -1,0 +1,244 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Bounties | Tabletop Tracker</title>
+  <style>
+:root { color-scheme:dark; --bg:#17191D; --panel:#22242A; --line:#58483d; --ink:#E8E9DF; --muted:#B3B4A7; --gold:#ffc57f; --rose:#F0A4B5; }
+* { box-sizing:border-box; }
+[hidden] { display:none !important; }
+body { margin:0; min-width:300px; background:linear-gradient(90deg,var(--bg) calc(50% - 46rem),#80401f 50%,var(--bg) calc(50% + 46rem)); min-height:100vh; color:var(--ink); font: 16px/1.5 system-ui,sans-serif; }
+header { background:radial-gradient(ellipse at 77% -90%, #88411e 0%, #33321B 47%, transparent 78%), linear-gradient(110deg,#33321B,#22242A); border-bottom:1px solid var(--line); }
+.wrap { width:min(100% - 32px, 2240px); margin:auto; }
+header .wrap { padding:20px 0 22px; }
+h1,h2,h3 { font-family:Georgia,serif; font-weight:normal; line-height:1.1; margin:0; }
+h1 { font-size:clamp(2.7rem,6vw,5rem); letter-spacing:-.045em; color:var(--gold); }
+h2 { font-size:1.65rem; }
+h3 { font-size:1.25rem; overflow-wrap:anywhere; }
+p { margin:.45rem 0 0; }
+header p, .muted { color:var(--muted); }
+.row,.controls { display:flex; gap:8px; flex-wrap:wrap; align-items:center; }
+button, input, select { font:inherit; border:1px solid var(--line); background:#1C1E23; color:var(--ink); border-radius:7px; padding:8px 12px; }
+button { cursor:pointer; }
+button:hover:not(:disabled) { border-color:var(--gold); }
+button:disabled { opacity:.45; cursor:default; }
+:focus-visible { outline:2px solid var(--gold); outline-offset:3px; }
+.primary { background:#88411e; color:#E8E9DF; border-color:var(--gold); font-weight:700; }
+main { padding:20px 0 36px; }
+.panel { border:1px solid var(--line); border-radius:12px; background:var(--panel); padding:17px; min-width:0; }
+header{background:none;text-align:center}
+main,#board,.stack{display:grid;gap:16px;align-content:start}
+summary,a,b{color:var(--gold)}summary{cursor:pointer;font-weight:700;font-size:1.1rem}
+h2{padding-bottom:10px;border-bottom:1px solid var(--line);margin-bottom:12px}
+label{display:grid;gap:4px;color:var(--muted)}
+.names,.gallery{display:grid;gap:10px;grid-template-columns:repeat(auto-fit,minmax(min(100%,148px),1fr))}
+.names{margin:12px 0}input{min-width:0;width:100%}
+.gallery{margin:12px 0;grid-template-columns:repeat(auto-fill,minmax(min(100%,132px),1fr))}
+.pick{padding:7px;font-size:.86rem;display:flex;flex-direction:column;gap:6px;text-align:left;position:relative}
+.pick[aria-pressed=true],.active{border:1px solid var(--gold);background:#413026}
+.pick[aria-pressed=false] img{opacity:.45}
+.pick[aria-pressed=true]:after{content:'✓';background:var(--gold);color:#24180f;font-weight:bold;position:absolute;top:0;right:0;border-radius:0 6px 0 8px;padding:2px 7px}
+img{display:block;width:100%;border-radius:5%;aspect-ratio:488/680;cursor:zoom-in}
+#zoom{position:fixed;width:min(420px,46vw,65vh);pointer-events:none;box-shadow:0 12px 60px black}
+dialog{padding:0;border:0;background:transparent;width:min(94vw,66vh)}
+dialog::backdrop{background:#000c}
+.split{display:grid;grid-template-columns:1fr 1.8fr;gap:16px}
+.offer{display:grid;grid-template-columns:minmax(180px,310px) 1fr;gap:20px;align-items:center}
+.line{border-radius:7px;padding:10px;margin:6px 0;overflow-wrap:anywhere}
+.line:not(.active){background:#191b20}
+h3{color:var(--gold);font-size:1.5rem}
+.spread{justify-content:space-between}
+ol{padding-left:24px}li{margin:6px 0}
+@media(max-width:950px){.split{grid-template-columns:1fr}}
+@media(max-width:640px){.offer{grid-template-columns:1fr}.offer img{max-width:220px;margin:auto}.gallery{grid-template-columns:1fr 1fr}.wrap{width:calc(100% - 24px)}}
+</style></head><body>
+<header><div class="wrap"><h1>Bounties</h1><p>Tabletop companion for the Commander minigame</p></div></header>
+<main class="wrap">
+<section class="panel" id="setup">
+<h2>Game setup</h2>
+<div class="row"><label>Players<select id="count"></select></label>
+<label style="border-inline:1px solid var(--line);padding-inline:16px">Begin at<select id="begin"><option value="1">Turn 1</option><option value="3">Turn 3 · First bounty</option></select></label>
+<p class="muted">Enter names in turn order, starting with the first player.</p></div>
+<div class="names" id="names"></div>
+<div class="row spread"><h3>Choose bounties</h3><div class="row"><button onclick="choose(12)">Select all</button><button onclick="choose(6)">Random 6</button></div></div>
+<p class="muted" id="total" aria-live="polite"></p><div class="gallery" id="deck"></div>
+<button class="primary" id="start" disabled onclick="startGame()">Start game</button>
+</section>
+<div id="board" hidden></div>
+<details class="panel" open><summary>Challenge quick reference</summary>
+<ol><li>Shuffle 6–12 different bounties into a shared deck. The first offer appears as the starting player begins their third turn.</li>
+<li>Check the revealed condition at the beginning of your end step. Only the active player can claim a reward, once per turn.</li>
+<li>Each missed turn raises the offer one level, up to level 4. The rewards are one Treasure, two Treasures, two Treasures or one card, then two Treasures and one card.</li>
+<li>Set claimed cards aside. Reveal a fresh level 1 bounty next turn. When you need another card and the deck is empty, shuffle all the selected cards back in for a jailbreak.</li></ol>
+<a href="https://scryfall.com/search?q=bounty+s%3Atotc" target="_blank" rel="noopener">View all 12 bounty cards on Scryfall ↗</a>
+</details></main>
+<img hidden id="zoom" alt=""><dialog id="large" onclick="this.close()"><img alt="Enlarged bounty"></dialog>
+<script>
+const cards= [
+  [
+    "30",
+    "Eriana, Wrecking Ball",
+    "https://cards.scryfall.io/large/front/a/c/acd27632-4c28-4dc3-90ad-b94fe176b91a.jpg?1783911672"
+  ],
+  [
+    "back",
+    "Wanted!",
+    "https://cards.scryfall.io/large/back/a/c/acd27632-4c28-4dc3-90ad-b94fe176b91a.jpg?1783911672"
+  ],
+  [
+    "31",
+    "Frankie The Fang",
+    "https://cards.scryfall.io/large/front/c/d/cd756281-c63f-44cf-88b5-e5d461195acd.jpg?1783911674"
+  ],
+  [
+    "32",
+    "Gorra Tash and Silas",
+    "https://cards.scryfall.io/large/front/4/1/415c0799-2ab4-4f88-be9b-d47c07d7a44b.jpg?1783911669"
+  ],
+  [
+    "33",
+    "Lord Fajjal",
+    "https://cards.scryfall.io/large/front/5/e/5e54793b-a5e4-4391-8bbb-509a99e08bcb.jpg?1783911668"
+  ],
+  [
+    "34",
+    "Lyssa, Sterling Collector",
+    "https://cards.scryfall.io/large/front/f/7/f7a095ac-8316-4824-bad5-0b74a58dd2e9.jpg?1783911673"
+  ],
+  [
+    "35",
+    "Miron Tillas Jr.",
+    "https://cards.scryfall.io/large/front/0/f/0fd5b9c3-9c18-446d-9d81-7a3a90d7bbee.jpg?1783911670"
+  ],
+  [
+    "37",
+    "Paq, Fleeting Filcher",
+    "https://cards.scryfall.io/large/front/f/e/fe1ca7a3-025f-4ab4-9764-c0b11e010f97.jpg?1783911668"
+  ],
+  [
+    "38",
+    "Rissa \"Blades\" Lee",
+    "https://cards.scryfall.io/large/front/1/f/1fbba46a-e9f1-43d7-820f-7c9c43244aa5.jpg?1783911668"
+  ],
+  [
+    "39",
+    "Sleepy Sovka",
+    "https://cards.scryfall.io/large/front/5/9/590120cd-b072-4480-9652-f9dec7de4065.jpg?1783911668"
+  ],
+  [
+    "40",
+    "Squeakers the Sly",
+    "https://cards.scryfall.io/large/front/2/5/25a24ce6-ad4d-46f7-9705-42318d1f41ff.jpg?1783911667"
+  ],
+  [
+    "36",
+    "The Outsider",
+    "https://cards.scryfall.io/large/front/9/2/92d36a9a-c39c-41e6-9f31-4fcb5e820bd9.jpg?1783911681"
+  ],
+  [
+    "41",
+    "Vara Beth Hannifer",
+    "https://cards.scryfall.io/large/front/4/c/4c6cd098-5a40-4031-af21-8746165ae442.jpg?1783911666"
+  ]
+],back=cards.splice(1,1)[0],$=id=>document.getElementById(id),ids=cards.map((_,i)=>i)
+const rewards=['','1 Treasure','2 Treasures','2 Treasures or draw 1 card','2 Treasures and draw 1 card']
+function payout(r){return r===3?'Draw 1 card':rewards[r]}
+const esc=t=>t.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;')
+const pic=i=>{let [k,n,url]=i===-1?back:cards[i];return `<img src="${url}" alt="${esc(n)}" data-id="${i}">`}
+function shuffle(a){a=[...a];for(let i=a.length-1;i;i--){let j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a}
+let selected=ids.slice(),s=null,prev=[],key='otc-bounties-v1'
+$('count').innerHTML=Array.from({length:8},(_,i)=>`<option value="${i+1}" ${i===3?'selected':''}>${i===0?'1 · Solo':i+1}</option>`).join('')
+function names(){let old=Array.from($('names').children,x=>x.value);$('names').innerHTML=ids.slice(0,+$('count').value).map(i=>`<input maxlength="32" aria-label="Player ${i+1}" placeholder="Player ${i+1}" value="${esc(old[i]||'')}">`).join('')}
+$('count').onchange=names;names()
+function choose(n){selected=shuffle(ids).slice(0,n);update()}
+function update(){
+$('total').textContent=selected.length+' of 12 selected · Choose at least 6 unique bounties. The deck shuffles at the start of each game.'
+$('start').disabled=selected.length<6
+ids.forEach(i=>$('deck').children[i].setAttribute('aria-pressed',selected.includes(i)))}
+async function loadArtwork(){
+  const controller=new AbortController()
+  const timer=setTimeout(()=>controller.abort(),4500)
+  try{
+    const response=await fetch('https://api.scryfall.com/cards/search?q=bounty+s%3Atotc',{signal:controller.signal})
+    if(!response.ok) throw Error(response.status)
+    const result=await response.json()
+    for(const card of result.data){
+      const entry=cards.find(c=>c[0]===card.collector_number)
+      if(!entry || card.set!=='totc') continue
+      const [front,reverse]=card.card_faces||[]
+      for(const [target,face] of [[entry,front],[back,reverse]]){
+        const url=face?.image_uris?.large
+        if(url?.startsWith('https://cards.scryfall.io/')) target[2]=url
+      }
+    }
+  }catch(error){
+    console.warn('Using saved Scryfall image links',error)
+  }finally{clearTimeout(timer)}
+}
+$('total').textContent='Loading bounty cards from Scryfall…'
+$('setup').inert=true
+loadArtwork().then(()=>{
+$('setup').inert=false
+$('deck').innerHTML=ids.map(i=>`<button class="pick" onclick="selected=selected.includes(${i})?selected.filter(x=>x!==${i}):selected.concat(${i});update()">${pic(i)}${cards[i][1]}</button>`).join('')
+update()
+restoreGame()
+})
+function startGame(){
+s={names:Array.from($('names').children,(x,i)=>esc(x.value.trim()||'Player '+(i+1))),pool:selected.slice(),pile:shuffle(selected),round:+$('begin').value,p:0,level:0,id:null,taken:[],log:[],cycle:1}
+offer();render()}
+function note(msg){s.log.unshift('Round '+s.round+' · '+s.names[s.p]+' — '+msg)}
+function offer(){
+s.claimed=false
+if(s.round<3)return
+if(s.id===null){
+if(!s.pile.length){s.pile=shuffle(s.pool);s.cycle++;note('Jailbreak! All bounties reshuffled.')}
+s.id=s.pile.pop();s.level=1
+}else s.level=Math.min(4,s.level+1)
+note(cards[s.id][1]+' · Level '+s.level)}
+function save(){prev.push(structuredClone(s));if(prev.length>40)prev.shift()}
+function claim(r){
+if(s.id===null||s.claimed)return
+save();s.claimed=true;s.taken.push({p:s.p,id:s.id,r,cycle:s.cycle});note('Claimed '+cards[s.id][1]+' · '+payout(r));render()}
+function next(){
+save();if(s.claimed)s.id=null
+else note(s.id===null?'Turn ended':'Bounty unclaimed')
+if(++s.p===s.names.length){s.p=0;s.round++}
+offer();render()}
+function resetGame(){if(confirm('Clear this game and return to setup?')){s=null;prev=[];render()}}
+function render(){
+let board=$('board'),opened=Array.from(board.querySelectorAll('details'),d=>d.open)
+$('zoom').hidden=true
+try{localStorage.setItem(key,JSON.stringify({s,prev}))}catch{}
+$('setup').hidden=!!s;board.hidden=!s
+if(!s){board.innerHTML='';return}
+let waiting=s.id===null,last=s.taken.at(-1)
+const detail=(i,title,body)=>`<details class="panel" ${opened[i]?'open':''}><summary>${title}</summary>${body}</details>`
+board.innerHTML=`
+<div class="split"><section class="panel"><h2>Round &amp; turn</h2>
+<div class="row spread"><h3>Round ${s.round}</h3><span class="muted">Deck · ${s.pile.length} / ${s.pool.length}</span></div>
+${s.names.map((n,i)=>`<div class="line row spread ${i===s.p?'active':''}"><strong>${i===s.p?'▸ ':''}${n}</strong><span>${s.taken.filter(t=>t.p===i).length} claimed</span></div>`).join('')}
+<p class="muted">${s.names.length===1?'Solo · End turn advances one round.':'Next up · '+s.names[(s.p+1)%s.names.length]}</p>
+<div class="row" style="margin-top:12px"><button class="primary" onclick="next()">End turn</button><button onclick="s=prev.pop();render()" ${prev.length?'':'disabled'}>Undo</button><button onclick="resetGame()">Reset</button></div></section>
+<section class="panel"><h2>${waiting?'Bounty deck':s.claimed?'Bounty claimed':'Current bounty'}</h2>
+<div class="offer">${pic(waiting?-1:s.id)}
+<div aria-live="polite">${waiting?`<h3>Wanted!</h3><p>The first bounty appears on ${s.names[0]}’s third turn.</p><p class="muted">Press End turn after each player finishes.</p>`:`
+<h3>${cards[s.id][1]}</h3>
+<p>${s.claimed?s.names[s.p]+' claimed the reward.':'At the beginning of your end step, check the condition on the card.'}</p>
+${rewards.map((r,i)=>i?`<div class="line ${i===s.level?'active':''}"><b>Level ${i}</b> · ${r}</div>`:'').join('')}
+${s.claimed?`<b>Reward · ${payout(last.r)}</b><p>${s.pile.length?'The next bounty appears':'Jailbreak! All bounties return'} next turn.</p>`:`<div class="row">${(s.level===3?[2,3]:[s.level]).map(r=>`<button class="primary" onclick="claim(${r})">${r===3?'Draw 1 card':'Claim '+payout(r)}</button>`).join('')}</div><p class="muted">If unclaimed, ${s.level===4?'the reward stays at level 4.':'the reward rises to level '+(s.level+1)+' next turn.'}</p>`}
+`}</div></div></section></div>
+${detail(0,'Claimed bounties · '+s.taken.length,'<div class="gallery">'+(s.taken.slice().reverse().map(t=>`<div>${pic(t.id)}<b>${s.names[t.p]}</b><br>${payout(t.r)}<br>Deck cycle ${t.cycle}</div>`).join('')||'None yet.')+'</div>')}
+${detail(1,'Battle log',s.log.map(l=>'<p>'+l+'</p>').join('')||'<p>Game started.</p>')}
+${detail(2,'Card gallery','<div class="gallery">'+ids.filter(i=>s.pool.includes(i)).map(i=>`<div>${pic(i)}${cards[i][1]}<p class="muted">${s.pile.includes(i)?'In deck':s.id===i&&!s.claimed?'Offered':'Claimed'}</p></div>`).join('')+'</div>')}`
+}
+function restoreGame(){try{let state=JSON.parse(localStorage.getItem(key));if(state?.s){s=state.s;prev=state.prev;render()}}catch{}}
+document.onpointermove=e=>{
+let z=$('zoom'),t=e.target
+z.hidden=e.pointerType!=='mouse'||!t.matches('img[data-id]')||innerWidth<740
+if(!z.hidden){if(z.src!==t.src)z.src=t.src
+z.style.left=(e.clientX<innerWidth/2?e.clientX+18:e.clientX-z.offsetWidth-18)+'px'
+z.style.top=Math.max(4,Math.min(innerHeight-z.offsetHeight-4,e.clientY-z.offsetHeight/2))+'px'}}
+document.onpointerout=()=> $('zoom').hidden=true
+document.onclick=e=>{if(e.target.matches('#board img')){$('zoom').hidden=true;$('large').firstChild.src=e.target.src;$('large').showModal()}}
+</script></body></html>
